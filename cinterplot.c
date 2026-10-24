@@ -1492,6 +1492,12 @@ static int on_mouse_motion (CipState *cs, int xi, int yi)
                          find_closest_point (canvas, binx, biny, & binx, & biny);
                      }
 
+                     print_debug ("w:%d h:%d binx:%d biny:%d", w, h, binx, biny);
+                     if (binx < 0)     binx = 0;
+                     if (binx > w - 1) binx = w - 1;
+                     if (biny < 0)     biny = 0;
+                     if (biny > h - 1) biny = h - 1;
+
                      double wzVal = wz[biny * w + binx];
                      world_transform_bin_to_datapos (& sw->world, w, h, binx, biny, wzVal, cs->pivot);
                      cs->mouseScreenPos[0] = x0 + binx;
