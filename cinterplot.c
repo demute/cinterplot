@@ -1284,6 +1284,11 @@ static int on_mouse_wheel (CipState *cs, float xf, float yf)
             // moving
             CipSubWindow *sw = cs->activeSw;
             double wd[3] = {-0.02*xf, -0.02*yf, 0};
+            if (!cs->zoomEnabled)
+            {
+                wd[0] *= 0.75 * cs->nCols;
+                wd[1] *= 0.75 * cs->numSubWindows / cs->nCols;
+            }
             world_transform_adjust_centerpos_using_world_diff (& sw->world, wd);
 
             return 1;
