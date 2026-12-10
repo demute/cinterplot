@@ -1492,7 +1492,7 @@ static int on_mouse_motion (CipState *cs, int xi, int yi)
                          find_closest_point (canvas, binx, biny, & binx, & biny);
                      }
 
-                     print_debug ("w:%d h:%d binx:%d biny:%d", w, h, binx, biny);
+                     //print_debug ("w:%d h:%d binx:%d biny:%d", w, h, binx, biny);
                      if (binx < 0)     binx = 0;
                      if (binx > w - 1) binx = w - 1;
                      if (biny < 0)     biny = 0;
@@ -2584,7 +2584,7 @@ static void plot_data (CipState *cs, uint32_t *restrict pixels)
 
         for (uint32_t gi=0; gi<sw->numAttachedGraphs; gi++)
         {
-            GraphAttacher *attacher = sw->attachedGraphs[(gi + cs->graphOrder) % (sw->numAttachedGraphs)];
+            GraphAttacher *attacher = sw->attachedGraphs[(gi + sw->selectedGraph + 1) % (sw->numAttachedGraphs)];
             CipCanvas *canvas = & attacher->canvas;
 
             int updateCanvas =
@@ -2777,7 +2777,7 @@ static void plot_data (CipState *cs, uint32_t *restrict pixels)
                     x0 = cs->windowWidth - 10;
                     int scale = 2;
                     int fh = 8 * scale;
-                    draw_text (pixels, cs->windowWidth, cs->windowHeight, x0, y0 - fh - 4, textColor, 0, text, scale, ALIGN_MR);
+                    draw_text (pixels, cs->windowWidth, cs->windowHeight, x0, y0 + fh + 4, textColor, 0, text, scale, ALIGN_MR);
                 }
             }
         }

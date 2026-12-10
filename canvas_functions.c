@@ -11,13 +11,6 @@ static void cip_canvas_line (CipCanvas *canvas, int x0, int y0, int x1, int y1, 
     int w = (int) canvas->w;
     int h = (int) canvas->h;
 
-    if ((x0 < 0 && x1 < 0) ||
-        (y0 < 0 && y1 < 0) ||
-        (x0 > w && x1 > w) ||
-        (y0 > h && y1 > h)
-       )
-        return;
-
     int xabs = (x1 > x0) ? x1 - x0 : x0 - x1;
     int yabs = (y1 > y0) ? y1 - y0 : y0 - y1;
 
@@ -158,7 +151,7 @@ static void canvas_fun_2d_histogram_point (WorldTransform *world, void *_points,
 
         WORLD_TRANSFORM_DATAPOS_TO_BIN_HOT_LOOP_COMPUTE (pt, xi, yi, wzVal);
 
-        if ((unsigned)xi < (unsigned)w && (unsigned)yi < (unsigned)h)
+        if (valid && (unsigned)xi < (unsigned)w && (unsigned)yi < (unsigned)h)
         {
             const int idx = yi * w + xi;
             ++bins[idx];
@@ -201,7 +194,7 @@ static void canvas_fun_2d_histogram_plus (WorldTransform *world, void *_points, 
         {
             int xp = xi+xx[j];
             int yp = yi+yy[j];
-            if ((unsigned)xp < (unsigned)w && (unsigned)yp < (unsigned)h)
+            if (valid && (unsigned)xp < (unsigned)w && (unsigned)yp < (unsigned)h)
             {
                 const int idx = yp * w + xp;
                 ++bins[idx];
@@ -223,8 +216,8 @@ static void canvas_fun_2d_line (WorldTransform *world, void *_points, size_t len
     memset (canvas->bins, 0x00, w*h*sizeof (canvas->bins[0]));
     memset (canvas->wz,   0x00, w*h*sizeof (canvas->wz[0]));
 
-    int xi0 = -1;
-    int yi0 = -1;
+    int xi0, yi0;
+    int lastValid = 0;
 
     WORLD_TRANSFORM_DATAPOS_TO_BIN_HOT_LOOP_INIT (world);
 
@@ -235,13 +228,16 @@ static void canvas_fun_2d_line (WorldTransform *world, void *_points, size_t len
         if (logMode & 1) pt[0] = LOGFUN (pt[0]);
         if (logMode & 2) pt[1] = LOGFUN (pt[1]);
         if (isnan (pt[0]) || isnan (pt[1]) || isinf (pt[0]) || isinf (pt[1]))
+        {
+            lastValid = 0;
             continue;
+        }
 
         WORLD_TRANSFORM_DATAPOS_TO_BIN_HOT_LOOP_COMPUTE (pt, xi1, yi1, wzVal);
 
-        if ((unsigned)xi1 < (unsigned)w && (unsigned)yi1 < (unsigned)h)
+        if (valid)
         {
-            if (xi0 >= 0)
+            if (lastValid)
             {
                 switch (plotType)
                 {
@@ -250,11 +246,11 @@ static void canvas_fun_2d_line (WorldTransform *world, void *_points, size_t len
                      cip_canvas_line (canvas, xi1, yi0, xi1, yi1, wzVal);
                      break;
                  case 't':
-                     cip_canvas_line (canvas, xi0,   yi0,   xi0,   yi0,   wzVal);
-                     cip_canvas_line (canvas, xi0+1, yi0,   xi0+1, yi0,   wzVal);
-                     cip_canvas_line (canvas, xi0-1, yi0,   xi0-1, yi0,   wzVal);
-                     cip_canvas_line (canvas, xi0,   yi0+1, xi0,   yi0+1, wzVal);
-                     cip_canvas_line (canvas, xi0,   yi0-1, xi0,   yi0-1, wzVal);
+                     cip_canvas_line (canvas, xi0,   yi0,   xi1,   yi1,   wzVal);
+                     cip_canvas_line (canvas, xi0+1, yi0,   xi1+1, yi1,   wzVal);
+                     cip_canvas_line (canvas, xi0-1, yi0,   xi1-1, yi1,   wzVal);
+                     cip_canvas_line (canvas, xi0,   yi0+1, xi1,   yi1+1, wzVal);
+                     cip_canvas_line (canvas, xi0,   yi0-1, xi1,   yi1-1, wzVal);
                      break;
                  case 'l': // fall through
                  default:
@@ -264,11 +260,11 @@ static void canvas_fun_2d_line (WorldTransform *world, void *_points, size_t len
             }
             xi0 = xi1;
             yi0 = yi1;
+            lastValid = 1;
         }
         else
         {
-            xi0 = -1;
-            yi0 = -1;
+            lastValid = 0;
         }
     }
 }
@@ -343,7 +339,7 @@ static void canvas_fun_2d_waterfall (WorldTransform *world, void *_points, size_
 
             WORLD_TRANSFORM_DATAPOS_TO_BIN_HOT_LOOP_COMPUTE (pt, xi, yi, wzVal);
 
-            if ((unsigned)xi < (unsigned)w && (unsigned)yi < (unsigned)h)
+            if (valid && (unsigned)xi < (unsigned)w && (unsigned)yi < (unsigned)h)
             {
                 sums[xi]   += yi;
                 counts[xi] += 1.0;
@@ -373,7 +369,7 @@ static void canvas_fun_3d_histogram (WorldTransform *world, void *_points, size_
     {
         WORLD_TRANSFORM_DATAPOS_TO_BIN_HOT_LOOP_COMPUTE (points[i], xi, yi, wzVal);
 
-        if ((unsigned)xi < (unsigned)w && (unsigned)yi < (unsigned)h)
+        if (valid && (unsigned)xi < (unsigned)w && (unsigned)yi < (unsigned)h)
         {
             const int idx = yi * w + xi;
             ++bins[idx];
@@ -393,26 +389,26 @@ static void canvas_fun_3d_line (WorldTransform *world, void *_points, size_t len
     memset (canvas->bins, 0x00, w*h*sizeof (canvas->bins[0]));
     memset (canvas->wz,   0x00, w*h*sizeof (canvas->wz[0]));
 
-    int lastXi = -1;
-    int lastYi = -1;
+    int xi0, yi0;
+    int lastValid = 0;
 
     WORLD_TRANSFORM_DATAPOS_TO_BIN_HOT_LOOP_INIT (world);
 
     for (size_t i=0; i<len; i++)
     {
-        WORLD_TRANSFORM_DATAPOS_TO_BIN_HOT_LOOP_COMPUTE (points[i], xi, yi, wzVal);
+        WORLD_TRANSFORM_DATAPOS_TO_BIN_HOT_LOOP_COMPUTE (points[i], xi1, yi1, wzVal);
 
-        if ((unsigned)xi < (unsigned)w && (unsigned)yi < (unsigned)h)
+        if (valid)
         {
-            if (lastXi >= 0)
-                cip_canvas_line (canvas, lastXi, lastYi, xi, yi, wzVal);
-            lastXi = xi;
-            lastYi = yi;
+            if (lastValid)
+                cip_canvas_line (canvas, xi0, yi0, xi1, yi1, wzVal);
+            xi0 = xi1;
+            yi0 = yi1;
+            lastValid = 1;
         }
         else
         {
-            lastXi = -1;
-            lastYi = -1;
+            lastValid = 0;
         }
     }
 }

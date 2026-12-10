@@ -154,9 +154,6 @@ void world_transform_apply_constraints (WorldTransform *world);
     const double m22 = mtx[2][2];                            \
     const double pf  = world->perspectiveFactor;
 
-// last check xf >= 0.0 is used to make casting of NaNs to -1.
-// the mask is used to or the result with -1 = 0xfff... if zz is
-// less than the required amount to give an unaliased projection
 #define WORLD_TRANSFORM_DATAPOS_TO_BIN_HOT_LOOP_COMPUTE(datapos,xi,yi,wz) \
         const double lx = datapos[0] - cx0;         \
         const double ly = datapos[1] - cx1;         \
@@ -165,11 +162,19 @@ void world_transform_apply_constraints (WorldTransform *world);
         const double wy = m10*lx + m11*ly + m12*lz; \
         const double wz = m20*lx + m21*ly + m22*lz; \
         const double zz = wz*pf + 1.0;              \
-        const int    mask = (zz > 1e-3) - 1;        \
         const double iz = 1.0 / zz;                 \
         const double xf = (wx * iz + 1.0) * sx;     \
         const double yf = (wy * iz + 1.0) * sy;     \
-        const int xi = (xf >= 0.0) ? (int) xf | mask : -1; \
-        const int yi = (yf >= 0.0) ? (int) yf        : -1; \
+        const int valid = (xf == xf) && (yf == yf) && (zz > 1e-3); \
+        const int xi = (int) xf; \
+        const int yi = (int) yf;
+
+//  print_debug ("\n");
+//  print_debug ("datapos:  %f %f %f", pt[0], pt[1], pt[2]);
+//  print_debug ("lx,ly,lz: %f %f %f", lx, ly, lz);
+//  print_debug ("wx,wy,wz: %f %f %f", wx, wy, wzVal);
+//  print_debug ("zz:       %f", zz);
+//  print_debug ("iz,xf,yf: %f %f %f", iz, xf, yf);
+//  print_debug ("xi,yi:    %d %d", xi1, yi1);
 
 #endif /* _WORLD_TRANSFORM_H_ */
