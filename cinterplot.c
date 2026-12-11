@@ -827,6 +827,9 @@ int cip_set_log_mode (CipState *cs, uint32_t windowIndex, uint32_t mode)
 
 static void sub_window_change (CipState *cs, int dir)
 {
+    if (!cs->activeSw)
+        return;
+
     int index = (int) (cs->activeSw - cs->subWindows);
     index += dir;
     if (index < 0)
