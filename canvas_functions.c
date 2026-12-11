@@ -241,14 +241,6 @@ static void canvas_fun_2d_line (WorldTransform *world, void *_points, size_t len
         }
 
         WORLD_TRANSFORM_DATAPOS_TO_BIN_HOT_LOOP_COMPUTE (pt, xi1, yi1, wzVal);
-        print_debug ("\n");
-        print_debug ("datapos:  %f %f %f", pt[0], pt[1], pt[2]);
-        print_debug ("lx,ly,lz: %f %f %f", lx, ly, lz);
-        print_debug ("wx,wy,wz: %f %f %f", wx, wy, wzVal);
-        print_debug ("zz:       %f", zz);
-        print_debug ("iz,xf,yf: %f %f %f", iz, xf, yf);
-        print_debug ("xi,yi:    %d %d", xi1, yi1);
-
 
         if (valid)
         {
