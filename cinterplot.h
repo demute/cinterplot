@@ -115,6 +115,7 @@ typedef struct CipMouse
 
 typedef struct CipState CipState;
 
+void cip_set_scale_mode (CipState *cs, uint32_t windowIndex, uint32_t scaleMode);
 int  cip_autoscale (CipState *cs, uint32_t windowIndex, double margin);
 int  cip_autoscale_sw (CipSubWindow *sw, double margin);
 int  cip_set_crosshair_enabled (CipState *cs, uint32_t enabled);

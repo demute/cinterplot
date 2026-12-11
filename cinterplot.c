@@ -12,6 +12,7 @@
 #include "world_transform.h"
 #include "canvas_functions.h"
 #include "benchmark.h"
+#include "terminus_10x18.h"
 
 typedef struct CipState
 {
@@ -545,6 +546,15 @@ int cip_autoscale_sw (CipSubWindow *sw, double margin)
 
     world_transform_set_ranges (& sw->world, ranges, 0.0);
     return 1;
+}
+
+void cip_set_scale_mode (CipState *cs, uint32_t windowIndex, uint32_t scaleMode)
+{
+    CipSubWindow *sw = cip_get_sub_window (cs, windowIndex);
+    if (scaleMode < SCALE_MODE_SIZE)
+        sw->world.scaleMode = scaleMode;
+    else
+        exit_error ("invalid scale mode parameter: %u", scaleMode);
 }
 
 int cip_autoscale (CipState *cs, uint32_t windowIndex, double margin)
@@ -2357,6 +2367,116 @@ static uint32_t draw_text (uint32_t* pixels, uint32_t w, uint32_t h, uint32_t x0
     return y - y0;
 }
 
+static int draw_text_10x18 (uint32_t *pixels, uint32_t w, uint32_t h, int x0, int y0, uint32_t color, int transparent, char *text, int alignment)
+{
+    if (!pixels)
+        return 0;
+
+    char *p = text;
+    uint32_t cols = 256;
+
+    uint32_t numChars = (uint32_t) strlen (text);
+    uint32_t boxWidth = numChars * TERMINUS_W + (numChars - 1) * TERMINUS_SPACING;
+    uint32_t boxHeight = TERMINUS_H; // ignoring multiline text
+
+    switch (alignment)
+    {
+     case ALIGN_TL: 
+     case ALIGN_TC:
+     case ALIGN_TR:
+         break;
+
+     case ALIGN_ML:
+     case ALIGN_MC:
+     case ALIGN_MR:
+         y0 += boxHeight >> 1;
+         break;
+
+     case ALIGN_BL:
+     case ALIGN_BC:
+     case ALIGN_BR:
+         y0 += boxHeight;
+         break;
+    }
+
+    switch (alignment)
+    {
+     case ALIGN_TL:
+     case ALIGN_ML:
+     case ALIGN_BL:
+         break;
+
+     case ALIGN_TC:
+     case ALIGN_MC:
+     case ALIGN_BC:
+         x0 -= boxWidth >> 1;
+         break;
+
+     case ALIGN_TR:
+     case ALIGN_MR:
+     case ALIGN_BR:
+         x0 -= boxWidth;
+         break;
+    }
+
+    uint32_t x = x0;
+    uint32_t y = y0;
+
+    int i=0;
+    while (*p)
+    {
+        if ((++i == cols) || (*p == '\n'))
+        {
+            int wrap = (i == cols);
+            i = 0;
+            x = x0;
+            y += TERMINUS_H + 4 * TERMINUS_SPACING;
+            if (wrap) continue;
+        }
+        else if (*p == '\t')
+        {
+            while (++i % 4)
+                x += TERMINUS_W + TERMINUS_SPACING;
+        }
+        else
+        {
+            unsigned ch = (unsigned char)(*p);
+            if (ch < TERMINUS_FIRST || ch > TERMINUS_LAST)
+            {
+                p++;
+                continue;
+            }
+
+            const uint32_t *glyph = terminus_10x18[ch - TERMINUS_FIRST];
+
+            for (int col = 0; col < TERMINUS_W + TERMINUS_SPACING; ++col)
+            {
+                uint32_t bits = (col < TERMINUS_W) ? glyph[col] : 0;
+
+                for (int row = 0; row < TERMINUS_H; ++row)
+                {
+                    int xi = x + col;
+                    int yi = y - row;
+
+                    if (0 <= xi && xi < w && 0 <= yi && yi < h)
+                    {
+                        uint32_t *pixel = &pixels[yi*w + xi];
+
+                        if (bits & (1UL << row))
+                            *pixel = color;
+                        else if (!transparent)
+                            darken_pixel(pixel, 0.5);
+                    }
+                }
+            }
+
+            x += TERMINUS_W + TERMINUS_SPACING;
+        }
+        p++;
+    }
+    return 0;
+}
+
 static void get_grid_conf (double x0, double x1, double *xStart, double *xStop, double *dx)
 {
     if (x1 < x0)
@@ -2511,7 +2631,8 @@ static void draw_grid (CipState *cs, CipSubWindow *sw, uint32_t *pixels, uint32_
 }
 
 #define HELP_TEXT(text) \
-draw_text (pixels, cs->windowWidth, cs->windowHeight, x0, y0, textColor, transparent, text, 2, ALIGN_TL); y0-=16
+draw_text_10x18 (pixels, cs->windowWidth, cs->windowHeight, x0, y0, textColor, transparent, text, ALIGN_TL); y0 -= 18
+
 
 static void plot_data (CipState *cs, uint32_t *restrict pixels)
 {
@@ -2745,7 +2866,7 @@ static void plot_data (CipState *cs, uint32_t *restrict pixels)
     if (cs->statuslineEnabled)
     {
         BENCHMARK_ADD_CHECKPOINT ("statusline");
-        uint32_t textColor = make_gray (0.9f);
+        uint32_t textColor = make_gray (1.0f);
         int transparent = 0;
         uint32_t x0 = 10;
         uint32_t y0 = STATUSLINE_HEIGHT / 2;
