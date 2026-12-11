@@ -2270,103 +2270,6 @@ static void darken_pixel (uint32_t *pixel, double amount)
     *pixel = MAKE_COLOR (r,g,b);
 }
 
-static uint32_t draw_text (uint32_t* pixels, uint32_t w, uint32_t h, uint32_t x0, uint32_t y0, uint32_t color, int transparent, char *text, uint32_t scale, int alignment )
-{
-    if (!pixels)
-        return 0;
-
-    uint32_t fh = 8*scale;
-    uint32_t fw = 6*scale;
-    uint32_t spacing = 0;
-
-    char *p = text;
-    uint32_t cols = 256;
-
-    uint32_t numChars = (uint32_t) strlen (text);
-    uint32_t boxWidth = numChars * fw + (numChars - 1) * spacing;
-    uint32_t boxHeight = fh; // ignoring multiline text
-
-    switch (alignment)
-    {
-     case ALIGN_TL: 
-     case ALIGN_TC:
-     case ALIGN_TR:
-         break;
-
-     case ALIGN_ML:
-     case ALIGN_MC:
-     case ALIGN_MR:
-         y0 += boxHeight >> 1;
-         break;
-
-     case ALIGN_BL:
-     case ALIGN_BC:
-     case ALIGN_BR:
-         y0 += boxHeight;
-         break;
-    }
-
-    switch (alignment)
-    {
-     case ALIGN_TL:
-     case ALIGN_ML:
-     case ALIGN_BL:
-         break;
-
-     case ALIGN_TC:
-     case ALIGN_MC:
-     case ALIGN_BC:
-         x0 -= boxWidth >> 1;
-         break;
-
-     case ALIGN_TR:
-     case ALIGN_MR:
-     case ALIGN_BR:
-         x0 -= boxWidth;
-         break;
-    }
-
-    uint32_t x = x0;
-    uint32_t y = y0;
-
-    int i=0;
-    while (*p)
-    {
-        if ((++i == cols) || (*p == '\n'))
-        {
-            int wrap = (i == cols);
-            i = 0;
-            x = x0;
-            y += fh + 4 * spacing;
-            if (wrap) continue;
-        }
-        else if (*p == '\t')
-        {
-            while (++i % 4)
-                x += fw + spacing;
-        }
-        else
-        {
-            if (x > 0 && x < w-1-fw && 
-               (y > 0 && y < h-1-fh))
-            {
-                for (uint32_t yi=0; yi<fh; yi++)
-                    for (uint32_t xi=0; xi<fw; xi++)
-                        if (!((font[(int)(*p)][yi/scale] >> (11-(xi/scale))) & 1))
-                            pixels[(y-yi)*w + (x+xi)] = color;
-                        else if (!transparent)
-                        {
-                            uint32_t *pixel = & pixels[(y-yi)*w + (x+xi)];
-                            darken_pixel (pixel, 0.5);
-                        }
-            }
-            x += fw + spacing;
-        }
-        p++;
-    }
-    return y - y0;
-}
-
 static int draw_text_10x18 (uint32_t *pixels, uint32_t w, uint32_t h, int x0, int y0, uint32_t color, int transparent, char *text, int alignment)
 {
     if (!pixels)
@@ -2476,6 +2379,107 @@ static int draw_text_10x18 (uint32_t *pixels, uint32_t w, uint32_t h, int x0, in
     }
     return 0;
 }
+
+static uint32_t draw_text (uint32_t* pixels, uint32_t w, uint32_t h, uint32_t x0, uint32_t y0, uint32_t color, int transparent, char *text, uint32_t scale, int alignment )
+{
+    if (!pixels)
+        return 0;
+
+    if (scale == 2)
+        return draw_text_10x18 (pixels, w, h, x0, y0, color, transparent, text, alignment);
+
+    uint32_t fh = 8*scale;
+    uint32_t fw = 6*scale;
+    uint32_t spacing = 0;
+
+    char *p = text;
+    uint32_t cols = 256;
+
+    uint32_t numChars = (uint32_t) strlen (text);
+    uint32_t boxWidth = numChars * fw + (numChars - 1) * spacing;
+    uint32_t boxHeight = fh; // ignoring multiline text
+
+    switch (alignment)
+    {
+     case ALIGN_TL: 
+     case ALIGN_TC:
+     case ALIGN_TR:
+         break;
+
+     case ALIGN_ML:
+     case ALIGN_MC:
+     case ALIGN_MR:
+         y0 += boxHeight >> 1;
+         break;
+
+     case ALIGN_BL:
+     case ALIGN_BC:
+     case ALIGN_BR:
+         y0 += boxHeight;
+         break;
+    }
+
+    switch (alignment)
+    {
+     case ALIGN_TL:
+     case ALIGN_ML:
+     case ALIGN_BL:
+         break;
+
+     case ALIGN_TC:
+     case ALIGN_MC:
+     case ALIGN_BC:
+         x0 -= boxWidth >> 1;
+         break;
+
+     case ALIGN_TR:
+     case ALIGN_MR:
+     case ALIGN_BR:
+         x0 -= boxWidth;
+         break;
+    }
+
+    uint32_t x = x0;
+    uint32_t y = y0;
+
+    int i=0;
+    while (*p)
+    {
+        if ((++i == cols) || (*p == '\n'))
+        {
+            int wrap = (i == cols);
+            i = 0;
+            x = x0;
+            y += fh + 4 * spacing;
+            if (wrap) continue;
+        }
+        else if (*p == '\t')
+        {
+            while (++i % 4)
+                x += fw + spacing;
+        }
+        else
+        {
+            if (x > 0 && x < w-1-fw && 
+               (y > 0 && y < h-1-fh))
+            {
+                for (uint32_t yi=0; yi<fh; yi++)
+                    for (uint32_t xi=0; xi<fw; xi++)
+                        if (!((font[(int)(*p)][yi/scale] >> (11-(xi/scale))) & 1))
+                            pixels[(y-yi)*w + (x+xi)] = color;
+                        else if (!transparent)
+                        {
+                            uint32_t *pixel = & pixels[(y-yi)*w + (x+xi)];
+                            darken_pixel (pixel, 0.5);
+                        }
+            }
+            x += fw + spacing;
+        }
+        p++;
+    }
+    return y - y0;
+}
+
 
 static void get_grid_conf (double x0, double x1, double *xStart, double *xStop, double *dx)
 {
@@ -2632,7 +2636,6 @@ static void draw_grid (CipState *cs, CipSubWindow *sw, uint32_t *pixels, uint32_
 
 #define HELP_TEXT(text) \
 draw_text_10x18 (pixels, cs->windowWidth, cs->windowHeight, x0, y0, textColor, transparent, text, ALIGN_TL); y0 -= 18
-
 
 static void plot_data (CipState *cs, uint32_t *restrict pixels)
 {
